@@ -95,7 +95,7 @@ ORDER BY cancelled_or_missed DESC, student;
 -- Note: a recursive query starts at the delivered session and follows rescheduled_from_id back to the
 --       original booking; the rate shown is the one in force on the day the session was finally delivered.
 WITH RECURSIVE chain AS (
-    SELECT s.*, 0 AS steps_back
+        SELECT s.session_id, s.tutor_id, s.starts_at, s.status, s.rescheduled_from_id, 0 AS steps_back
     FROM session s
              JOIN session_participant p ON p.session_id = s.session_id
              JOIN student st            ON st.student_id = p.student_id
@@ -105,7 +105,8 @@ WITH RECURSIVE chain AS (
       AND s.status = 'COMPLETED'
       AND (s.starts_at AT TIME ZONE 'Africa/Accra')::date = DATE '2025-02-19'
 UNION ALL
-SELECT earlier.*, chain.steps_back + 1
+    SELECT earlier.session_id, earlier.tutor_id, earlier.starts_at, earlier.status,
+           earlier.rescheduled_from_id, chain.steps_back + 1
 FROM session earlier
          JOIN chain ON chain.rescheduled_from_id = earlier.session_id
     )
