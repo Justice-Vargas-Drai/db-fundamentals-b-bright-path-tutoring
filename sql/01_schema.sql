@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist; -- lets one EXCLUDE constraint mix "=
 
 DROP TABLE IF EXISTS audit_log, progress_note, session_participant, session,
     student_rate, tutor_subject, subject, tutor, student, guardian, staff CASCADE;
-DROP FUNCTION IF EXISTS enforce_pariticipant_capacity, enforce_session_capacity, audit_row CASCADE;
+DROP FUNCTION IF EXISTS enforce_participant_capacity, enforce_session_capacity, audit_row CASCADE;
 
 -- ---------------------------------------------------------------- people
 
@@ -99,6 +99,14 @@ CREATE TABLE progress_note (
                                FOREIGN KEY (session_id, student_id)
                                    REFERENCES session_participant ON DELETE CASCADE  -- a note means nothing without its participation
 );
+
+-- Indexes on foreign keys that no existing key or constraint already covers. They keep lookups
+-- ("this student's sessions", "this guardian's children") and RESTRICT checks on delete from scanning whole tables.
+-- Already covered: session.tutor_id (by the exclusion constraint), student_rate.student_id (by its UNIQUE),
+-- session_participant.session_id (by its primary key).
+CREATE INDEX session_participant_student_idx ON session_participant (student_id);
+CREATE INDEX session_subject_idx             ON session (subject_id);
+CREATE INDEX student_guardian_idx            ON student (guardian_id);
 
 -- ---------------------------------------------------------------- guard 2: capacity (A15)
 
