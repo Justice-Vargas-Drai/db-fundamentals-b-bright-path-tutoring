@@ -8,9 +8,16 @@ import com.brightpath.model.Student;
 import com.brightpath.model.TutoringSession;
 
 import java.time.OffsetDateTime;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-/** Runs every operation of both DAOs against the database, then cleans up after itself. */
+/**
+ * Runs every operation of both DAOs against the database, then cleans up after itself.
+ * The console lines are the demo's report to the person running it; failures are logged with their stack trace.
+ */
 public final class Demo {
+
+    private static final Logger LOG = Logger.getLogger(Demo.class.getName());
 
     private static final long CENTRE_MANAGER = 1;   // staff id from the seed data
     private static final long GUARDIAN_FRIMPONG = 1;
@@ -19,9 +26,17 @@ public final class Demo {
     private static final long MATHS = 1;
     private static final long FRENCH = 4;
 
+    private Demo() {
+    }
+
     public static void main(String[] args) {
-        studentDemo();
-        sessionDemo();
+        try {
+            studentDemo();
+            sessionDemo();
+        } catch (RuntimeException e) {
+            LOG.log(Level.SEVERE, "Demo stopped: " + e.getMessage(), e);
+            System.exit(1);
+        }
     }
 
     private static void studentDemo() {
