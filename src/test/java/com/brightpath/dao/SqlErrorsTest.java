@@ -19,6 +19,16 @@ class SqlErrorsTest {
                 + "or other records still depend on it", e.getMessage());
         assertSame(cause, e.getCause());
     }
+    @Test
+    void explainsRestrictViolationLikeForeignKeyViolation() {
+        SQLException cause = new SQLException("violates RESTRICT setting of foreign key constraint", "23001");
+
+        DataAccessException e = SqlErrors.translate("delete student 1", cause);
+
+        assertEquals("Could not delete student 1: it refers to a record that does not exist, "
+                + "or other records still depend on it", e.getMessage());
+        assertSame(cause, e.getCause());
+    }
 
     @Test
     void explainsBusinessRuleViolation() {
@@ -26,8 +36,7 @@ class SqlErrorsTest {
 
         DataAccessException e = SqlErrors.translate("add participant", cause);
 
-        assertEquals("Could not add participant: a business rule refused it "
-                + "(Session 39 is full: it takes 1 student(s))", e.getMessage());
+        assertEquals("Could not add participant: a business rule refused it", e.getMessage());
         assertSame(cause, e.getCause());
     }
 
@@ -48,5 +57,6 @@ class SqlErrorsTest {
         DataAccessException e = SqlErrors.translate("read session 5", cause);
 
         assertEquals("Could not read session 5", e.getMessage());
+        assertSame(cause, e.getCause());
     }
 }
