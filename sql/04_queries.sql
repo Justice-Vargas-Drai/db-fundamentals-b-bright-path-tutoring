@@ -7,17 +7,20 @@
 --     Completed sessions per tutor in February, including tutors who delivered none.
 -- Note: LEFT JOIN from tutor keeps every tutor; the February filter sits inside the joined subquery,
 --       because a WHERE on the session columns would turn it back into an inner join and drop Ms Owusu.
+--       EXISTS asks "did at least one student attend?", so a group session counts once.
 SELECT t.full_name                    AS tutor,
        count(d.session_id)            AS sessions_delivered
 FROM tutor t
-         LEFT JOIN (
-    SELECT DISTINCT s.session_id, s.tutor_id          -- DISTINCT: a group session counts once, however many attend
+LEFT JOIN (
+    SELECT s.session_id, s.tutor_id
     FROM session s
-             JOIN session_participant p ON p.session_id = s.session_id
     WHERE s.status = 'COMPLETED'
-      AND p.attendance = 'ATTENDED'
       AND s.starts_at >= TIMESTAMPTZ '2025-02-01 00:00+00'
       AND s.starts_at <  TIMESTAMPTZ '2025-03-01 00:00+00'
+      AND EXISTS (SELECT 1
+                  FROM session_participant p
+                  WHERE p.session_id = s.session_id
+                    AND p.attendance = 'ATTENDED')
 ) d ON d.tutor_id = t.tutor_id
 GROUP BY t.tutor_id, t.full_name
 ORDER BY sessions_delivered DESC, tutor;
@@ -28,25 +31,25 @@ ORDER BY sessions_delivered DESC, tutor;
 --       the session date; revenue = rate x hours, and every subject is listed even with no revenue.
 SELECT sub.name                                       AS subject,
        coalesce(sum(r.hourly_rate_ghs
-                        * extract(epoch FROM s.ends_at - s.starts_at) / 3600), 0)::numeric(10, 2)
+                    * extract(epoch FROM s.ends_at - s.starts_at) / 3600), 0)::numeric(10, 2)
                                                       AS revenue_ghs
 FROM subject sub
-         LEFT JOIN session s
-                   ON s.subject_id = sub.subject_id
-                       AND s.status = 'COMPLETED'
-                       AND s.starts_at >= TIMESTAMPTZ '2025-02-01 00:00+00'
+LEFT JOIN session s
+       ON s.subject_id = sub.subject_id
+      AND s.status = 'COMPLETED'
+      AND s.starts_at >= TIMESTAMPTZ '2025-02-01 00:00+00'
       AND s.starts_at <  TIMESTAMPTZ '2025-03-01 00:00+00'
 LEFT JOIN session_participant p
-ON p.session_id = s.session_id
-    AND p.attendance = 'ATTENDED'
-    LEFT JOIN LATERAL (
+       ON p.session_id = s.session_id
+      AND p.attendance = 'ATTENDED'
+LEFT JOIN LATERAL (
     SELECT sr.hourly_rate_ghs
     FROM student_rate sr
     WHERE sr.student_id = p.student_id
-    AND sr.effective_from <= (s.starts_at AT TIME ZONE 'Africa/Accra')::date
+      AND sr.effective_from <= (s.starts_at AT TIME ZONE 'Africa/Accra')::date
     ORDER BY sr.effective_from DESC
     LIMIT 1
-    ) r ON true
+) r ON true
 GROUP BY sub.subject_id, sub.name
 ORDER BY revenue_ghs DESC, subject;
 
@@ -56,11 +59,11 @@ ORDER BY revenue_ghs DESC, subject;
 --       NO_SHOW or withdrew (CANCELLED); RESCHEDULED sessions are excluded because they were delivered later (A7).
 SELECT st.full_name                                   AS student,
        count(*) FILTER (WHERE s.status = 'CANCELLED' OR p.attendance = 'CANCELLED') AS cancelled,
-    count(*) FILTER (WHERE p.attendance = 'NO_SHOW')                            AS no_shows,
-    count(*)                                       AS cancelled_or_missed
+       count(*) FILTER (WHERE p.attendance = 'NO_SHOW')                            AS no_shows,
+       count(*)                                       AS cancelled_or_missed
 FROM student st
-         JOIN session_participant p ON p.student_id = st.student_id
-         JOIN session s             ON s.session_id = p.session_id
+JOIN session_participant p ON p.student_id = st.student_id
+JOIN session s             ON s.session_id = p.session_id
 WHERE s.starts_at >= TIMESTAMPTZ '2025-02-01 00:00+00'
   AND s.starts_at <  TIMESTAMPTZ '2025-03-01 00:00+00'
   AND (s.status = 'CANCELLED' OR p.attendance IN ('NO_SHOW', 'CANCELLED'))
@@ -75,19 +78,19 @@ ORDER BY cancelled_or_missed DESC, student;
 WITH RECURSIVE chain AS (
     SELECT s.session_id, s.tutor_id, s.starts_at, s.status, s.rescheduled_from_id, 0 AS steps_back
     FROM session s
-             JOIN session_participant p ON p.session_id = s.session_id
-             JOIN student st            ON st.student_id = p.student_id
-             JOIN subject sub           ON sub.subject_id = s.subject_id
+    JOIN session_participant p ON p.session_id = s.session_id
+    JOIN student st            ON st.student_id = p.student_id
+    JOIN subject sub           ON sub.subject_id = s.subject_id
     WHERE st.full_name = 'Abena Osei'
       AND sub.name = 'Science'
       AND s.status = 'COMPLETED'
       AND (s.starts_at AT TIME ZONE 'Africa/Accra')::date = DATE '2025-02-19'
-UNION ALL
-SELECT earlier.session_id, earlier.tutor_id, earlier.starts_at, earlier.status,
-       earlier.rescheduled_from_id, chain.steps_back + 1
-FROM session earlier
-         JOIN chain ON chain.rescheduled_from_id = earlier.session_id
-    )
+    UNION ALL
+    SELECT earlier.session_id, earlier.tutor_id, earlier.starts_at, earlier.status,
+           earlier.rescheduled_from_id, chain.steps_back + 1
+    FROM session earlier
+    JOIN chain ON chain.rescheduled_from_id = earlier.session_id
+)
 SELECT c.session_id,
        c.starts_at AT TIME ZONE 'Africa/Accra'        AS scheduled_for,
        c.status,
@@ -95,16 +98,16 @@ SELECT c.session_id,
        t.full_name                                    AS tutor,
        CASE WHEN c.status = 'COMPLETED' THEN r.hourly_rate_ghs END AS rate_charged_ghs
 FROM chain c
-         JOIN tutor t ON t.tutor_id = c.tutor_id
-         LEFT JOIN LATERAL (
+JOIN tutor t ON t.tutor_id = c.tutor_id
+LEFT JOIN LATERAL (
     SELECT sr.hourly_rate_ghs
     FROM student_rate sr
-             JOIN student st ON st.student_id = sr.student_id
+    JOIN student st ON st.student_id = sr.student_id
     WHERE st.full_name = 'Abena Osei'
       AND sr.effective_from <= (c.starts_at AT TIME ZONE 'Africa/Accra')::date
-ORDER BY sr.effective_from DESC
+    ORDER BY sr.effective_from DESC
     LIMIT 1
-    ) r ON true
+) r ON true
 ORDER BY c.steps_back DESC;    -- original booking first, delivered session last
 
 -- Q5. What was a student's rate on a given date?
@@ -113,8 +116,8 @@ ORDER BY c.steps_back DESC;    -- original booking first, delivered session last
 --       newest first, LIMIT 1 keeps only that one.
 SELECT st.full_name, sr.hourly_rate_ghs, sr.effective_from
 FROM student st
-         JOIN student_rate sr ON sr.student_id = st.student_id
+JOIN student_rate sr ON sr.student_id = st.student_id
 WHERE st.full_name = 'Kojo Mensah'
   AND sr.effective_from <= DATE '2025-02-10'
 ORDER BY sr.effective_from DESC
-    LIMIT 1;
+LIMIT 1;
