@@ -33,7 +33,9 @@ public final class StudentDao {
             statement.setLong(1, student.guardianId());
             statement.setString(2, student.fullName());
             try (ResultSet row = statement.executeQuery()) {
-                row.next();
+                if (!row.next()) {
+                    throw new DataAccessException("Could not create student: the database returned no id");
+                }
                 return new Student(row.getLong(1), student.guardianId(), student.fullName());
             }
         } catch (SQLException e) {

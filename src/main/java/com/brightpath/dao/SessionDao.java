@@ -55,7 +55,9 @@ public final class SessionDao {
                     }
                     statement.setLong(8, session.bookedBy());
                     try (ResultSet row = statement.executeQuery()) {
-                        row.next();
+                        if (!row.next()) {
+                            throw new DataAccessException("Could not create session: the database returned no id");
+                        }
                         return row.getLong(1);
                     }
                 }

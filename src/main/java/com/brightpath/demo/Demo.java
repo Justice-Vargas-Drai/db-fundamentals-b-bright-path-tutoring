@@ -19,12 +19,13 @@ public final class Demo {
 
     private static final Logger LOG = Logger.getLogger(Demo.class.getName());
 
-    private static final long CENTRE_MANAGER = 1;   // staff id from the seed data
-    private static final long GUARDIAN_FRIMPONG = 1;
-    private static final long MR_ADJEI = 1;
-    private static final long MS_OWUSU = 4;
-    private static final long MATHS = 1;
-    private static final long FRENCH = 4;
+    // Fixed ids from sql/02_seed.sql. The demo runs against that seed data and leaves it unchanged.
+    private static final long CENTRE_MANAGER = 1;      // staff
+    private static final long GUARDIAN_FRIMPONG = 1;   // guardian
+    private static final long MR_ADJEI = 1;            // tutor, already booked 2025-02-25 13:00 (session 39)
+    private static final long MS_OWUSU = 4;            // tutor with no sessions
+    private static final long MATHS = 1;               // subject
+    private static final long FRENCH = 4;              // subject
 
     private Demo() {
     }
